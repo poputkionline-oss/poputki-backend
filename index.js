@@ -183,6 +183,7 @@ app.use('/api/bus-admin', busAdminRoutes);
 app.use('/api/bookings', bookingsRoutes);
 app.use('/api/reviews', reviewsRoutes);
 app.use('/api/bus-tickets', busTicketsRoutes);
+app.use('/api/public/seo', require('./routes/publicSeo'));
 app.use('/api/bus-ticket-bookings', busBookingsRoutes);
 app.use('/api/admin/acquisition-funnel', adminAcquisitionRoutes);
 app.use('/api/admin/acquisition', adminAcquisitionRoutes);
