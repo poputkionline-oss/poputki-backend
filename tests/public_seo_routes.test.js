@@ -1,0 +1,34 @@
+'use strict';
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { slugifyCity, buildRouteSlug, normalizeCityName, aggregateBusRoutes } = require('../utils/seoRoutes');
+
+describe('seoRoutes', () => {
+    it('transliterates and strips country suffix', () => {
+        assert.equal(normalizeCityName('Душанбе, Таджикистан'), 'Душанбе');
+        assert.equal(slugifyCity('Худжанд'), 'khujand');
+        assert.equal(buildRouteSlug('Душанбе, Таджикистан', 'Худжанд'), 'dushanbe-khujand');
+        assert.equal(buildRouteSlug('Душанбе', 'Душанбе'), null);
+        assert.equal(buildRouteSlug('', 'Худжанд'), null);
+    });
+    it('aggregates only safe fields and applies min trips', () => {
+        const now = new Date('2026-12-12T10:00:00Z');
+        const rows = [
+            { from_city: 'Душанбе', to_city: 'Худжанд', price: 100, departure_date: '2026-12-10', departure_time: '08:00:00', duration_minutes: 300, transport_company: 'A', passengers_data: 'SECRET' },
+            { from_city: 'Душанбе, Таджикистан', to_city: 'Худжанд', price: 120, departure_date: '2026-12-14', departure_time: '08:00:00', duration_minutes: 320, transport_company: 'B', operator_id: 5 },
+            { from_city: 'Душанбе', to_city: 'Бишкек', price: 300, departure_date: '2026-12-14', departure_time: '09:00:00' }
+        ];
+        const out = aggregateBusRoutes(rows, now);
+        assert.equal(out.length, 1);
+        const r = out[0];
+        assert.equal(r.slug, 'dushanbe-khujand');
+        assert.equal(r.trips_count, 2);
+        assert.equal(r.upcoming_count, 1);
+        assert.equal(r.min_price, 120);
+        assert.equal(r.typical_duration_minutes, 310);
+        assert.deepEqual(r.departure_times, ['08:00']);
+        assert.deepEqual(r.next_departure, { date: '2026-12-14', time: '08:00' });
+        assert.ok(!JSON.stringify(r).includes('SECRET'));
+        assert.ok(!('operator_id' in r));
+    });
+});
