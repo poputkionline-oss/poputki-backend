@@ -23,6 +23,10 @@ describe('seoRoutes', () => {
         const out = aggregateBusRoutes(names.map(n => ({ ...base, transport_company: n })), new Date('2026-12-12T00:00:00Z'));
         assert.equal(out[0].carriers.length, 1);
     });
+    it('shows mixed-script carrier names in Cyrillic', () => {
+        assert.equal(normalizeCarrierName('OOO Рохи Абрешим'), 'ООО Рохи Абрешим');
+        assert.equal(normalizeCarrierName('Alfa Bus'), 'Alfa Bus');
+    });
     it('aggregates only safe fields and applies min trips', () => {
         const now = new Date('2026-12-12T10:00:00Z');
         const rows = [

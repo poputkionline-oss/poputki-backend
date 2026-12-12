@@ -26,13 +26,17 @@ function normalizeCityName(raw) {
 /** Collapse quote/space/invisible-character variants so a carrier is shown once. */
 function normalizeCarrierName(raw) {
     if (typeof raw !== 'string') return '';
-    return raw.normalize('NFKC')
+    const cleaned = raw.normalize('NFKC')
         .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')
         .replace(/\\/g, '').replace(/["'`«»“”„]/g, '')
         .replace(/\s+/g, ' ').trim();
+    // Mixed-script names ("OOO Рохи"): show lookalike Latin letters as Cyrillic.
+    if (!/[а-яА-ЯёЁ]/.test(cleaned)) return cleaned;
+    return cleaned.replace(/[ABCEHKMOPTXYaceopxy]/g, ch => LATIN_TO_CYR_ANY[ch] || ch);
 }
 
-// Latin letters that look like Cyrillic ones; used only to build a dedupe key.
+// Latin lookalikes of Cyrillic letters (display normalisation and dedupe key).
+const LATIN_TO_CYR_ANY = { A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К', M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х', Y: 'У', a: 'а', c: 'с', e: 'е', o: 'о', p: 'р', x: 'х', y: 'у' };
 const LATIN_TO_CYR = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };
 function carrierKey(name) {
     return normalizeCarrierName(name).toLowerCase().replace(/ё/g, 'е')
