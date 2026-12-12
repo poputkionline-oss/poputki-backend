@@ -17,6 +17,12 @@ describe('seoRoutes', () => {
         assert.equal(normalizeCarrierName('ООО \\"Рохи  Абрешим\\"'), 'ООО Рохи Абрешим');
         assert.equal(normalizeCarrierName('ООО "Рохи Абрешим"'), 'ООО Рохи Абрешим');
     });
+    it('dedupes carriers differing only by homoglyphs, invisible chars or quotes', () => {
+        const base = { from_city: 'Худжанд (ТЈ)', to_city: 'Сургут (РФ)', price: 700, departure_date: '2026-01-01', departure_time: '12:00:00' };
+        const names = ['ООО "Рохи Абрешим"', 'ООО Рохи\u200B Абрешим', 'OOO Роxи Абрешим', 'ООО «Рохи Абрешим»'];
+        const out = aggregateBusRoutes(names.map(n => ({ ...base, transport_company: n })), new Date('2026-12-12T00:00:00Z'));
+        assert.equal(out[0].carriers.length, 1);
+    });
     it('aggregates only safe fields and applies min trips', () => {
         const now = new Date('2026-12-12T10:00:00Z');
         const rows = [
