@@ -1,7 +1,7 @@
 'use strict';
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { slugifyCity, buildRouteSlug, normalizeCityName, aggregateBusRoutes } = require('../utils/seoRoutes');
+const { normalizeCarrierName, slugifyCity, buildRouteSlug, normalizeCityName, aggregateBusRoutes } = require('../utils/seoRoutes');
 
 describe('seoRoutes', () => {
     it('transliterates and strips country suffix', () => {
@@ -10,6 +10,12 @@ describe('seoRoutes', () => {
         assert.equal(buildRouteSlug('Душанбе, Таджикистан', 'Худжанд'), 'dushanbe-khujand');
         assert.equal(buildRouteSlug('Душанбе', 'Душанбе'), null);
         assert.equal(buildRouteSlug('', 'Худжанд'), null);
+    });
+    it('strips parenthesised country codes and normalises carrier quotes', () => {
+        assert.equal(normalizeCityName('Худжанд (ТЈ)'), 'Худжанд');
+        assert.equal(buildRouteSlug('Худжанд (ТЈ)', 'Нижневартовск (РФ)'), 'khujand-nizhnevartovsk');
+        assert.equal(normalizeCarrierName('ООО \\"Рохи  Абрешим\\"'), 'ООО Рохи Абрешим');
+        assert.equal(normalizeCarrierName('ООО "Рохи Абрешим"'), 'ООО Рохи Абрешим');
     });
     it('aggregates only safe fields and applies min trips', () => {
         const now = new Date('2026-12-12T10:00:00Z');
