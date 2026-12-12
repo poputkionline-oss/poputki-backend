@@ -23,10 +23,21 @@ function normalizeCityName(raw) {
     return raw.split(',')[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** Collapse quote/space variants so the same carrier is listed once. */
+/** Collapse quote/space/invisible-character variants so a carrier is shown once. */
 function normalizeCarrierName(raw) {
     if (typeof raw !== 'string') return '';
-    return raw.replace(/\\/g, '').replace(/["'«»“”„]/g, '').replace(/\s+/g, ' ').trim();
+    return raw.normalize('NFKC')
+        .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')
+        .replace(/\\/g, '').replace(/["'`«»“”„]/g, '')
+        .replace(/\s+/g, ' ').trim();
+}
+
+// Latin letters that look like Cyrillic ones; used only to build a dedupe key.
+const LATIN_TO_CYR = { a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к', m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у' };
+function carrierKey(name) {
+    return normalizeCarrierName(name).toLowerCase().replace(/ё/g, 'е')
+        .replace(/[a-z]/g, ch => LATIN_TO_CYR[ch] || ch)
+        .replace(/[^a-zа-я0-9]/g, '');
 }
 
 function slugifyCity(name) {
@@ -78,7 +89,7 @@ function aggregateBusRoutes(rows, now = new Date(), opts = {}) {
                 from: normalizeCityName(r.from_city),
                 to: normalizeCityName(r.to_city),
                 trips: 0, prices: [], upcomingPrices: [], durations: [],
-                times: new Map(), carriers: new Set(), upcoming: 0, next: null
+                times: new Map(), carriers: new Map(), upcoming: 0, next: null
             };
             groups.set(slug, g);
         }
@@ -90,7 +101,7 @@ function aggregateBusRoutes(rows, now = new Date(), opts = {}) {
         const t = toHHMM(r.departure_time);
         if (t) g.times.set(t, (g.times.get(t) || 0) + 1);
         const carrier = normalizeCarrierName(r.transport_company);
-        if (carrier) g.carriers.add(carrier);
+        if (carrier && !g.carriers.has(carrierKey(carrier))) g.carriers.set(carrierKey(carrier), carrier);
         const date = r.departure_date ? String(r.departure_date).substring(0, 10) : null;
         const isUpcoming = date && (date > today || (date === today && t && t >= nowTime));
         if (isUpcoming) {
@@ -117,7 +128,7 @@ function aggregateBusRoutes(rows, now = new Date(), opts = {}) {
                 departure_times: [...g.times.entries()]
                     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
                     .slice(0, 6).map(e => e[0]).sort(),
-                carriers: [...g.carriers].sort().slice(0, 6),
+                carriers: [...g.carriers.values()].sort().slice(0, 6),
                 next_departure: g.next ? { date: g.next.date, time: g.next.time } : null
             };
         })
