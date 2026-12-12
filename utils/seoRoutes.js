@@ -17,10 +17,16 @@ const TRANSLIT = {
     қ: 'q', ғ: 'g', ӣ: 'i', ӯ: 'u', ҳ: 'h', ҷ: 'j', ў: 'u'
 };
 
-/** "Душанбе, Таджикистан" -> "Душанбе" */
+/** "Душанбе, Таджикистан" / "Худжанд (ТЈ)" -> "Душанбе" / "Худжанд" */
 function normalizeCityName(raw) {
     if (typeof raw !== 'string') return '';
-    return raw.split(',')[0].replace(/\s+/g, ' ').trim();
+    return raw.split(',')[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Collapse quote/space variants so the same carrier is listed once. */
+function normalizeCarrierName(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw.replace(/\\/g, '').replace(/["'«»“”„]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function slugifyCity(name) {
@@ -83,9 +89,8 @@ function aggregateBusRoutes(rows, now = new Date(), opts = {}) {
         if (dur > 0) g.durations.push(dur);
         const t = toHHMM(r.departure_time);
         if (t) g.times.set(t, (g.times.get(t) || 0) + 1);
-        if (typeof r.transport_company === 'string' && r.transport_company.trim()) {
-            g.carriers.add(r.transport_company.trim());
-        }
+        const carrier = normalizeCarrierName(r.transport_company);
+        if (carrier) g.carriers.add(carrier);
         const date = r.departure_date ? String(r.departure_date).substring(0, 10) : null;
         const isUpcoming = date && (date > today || (date === today && t && t >= nowTime));
         if (isUpcoming) {
@@ -119,4 +124,4 @@ function aggregateBusRoutes(rows, now = new Date(), opts = {}) {
         .sort((a, b) => b.trips_count - a.trips_count || (a.slug < b.slug ? -1 : 1));
 }
 
-module.exports = { normalizeCityName, slugifyCity, buildRouteSlug, aggregateBusRoutes };
+module.exports = { normalizeCarrierName, normalizeCityName, slugifyCity, buildRouteSlug, aggregateBusRoutes };
